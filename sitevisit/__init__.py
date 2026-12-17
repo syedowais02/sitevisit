@@ -1,3 +1,3 @@
 """SiteVisit demo application."""
 
-BUILD = "booking-controls-v2"
+BUILD = "crm-timeline-v3"

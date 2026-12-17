@@ -47,7 +47,11 @@ Run once to rehearse. To record on a clean database, stop with Ctrl+C, then appe
 
 The CRM maps explicit property type, area and budget into separate fields (e.g. “2BHK near Whitefield under ₹80L”). On a substantive reply it asks for one missing detail, while still letting you book. This is a small local parser, not live property inventory; Groq still enhances the phrasing. Existing SQLite files are upgraded in place when you start the app.
 
-If you already booked, send “I need to cancel” or “Can I reschedule?” to get a fresh set of controls. Older Telegram messages won’t acquire buttons retroactively. Rescheduling checks that the replacement is still available before releasing the old time. Cancellation asks for confirmation. Management buttons only act on the booking they were issued for, so old messages cannot change a newer booking. These are demo visits, not calendar invitations.
+If you already booked, send “I need to cancel” or “Can I reschedule?” to get a fresh set of controls. Older Telegram messages won’t acquire buttons retroactively. Rescheduling checks that the replacement is still available before releasing the old time. Cancellation asks for confirmation. Management buttons only act on the booking they were issued for, so old messages cannot change a newer booking. These are demo visits. After booking or moving a visit, **Add to calendar** sends a 30-minute `.ics` file in Telegram. Import it manually. If you reschedule or cancel, some calendar apps may require you to remove the old imported event yourself; no calendar account is connected.
+
+## CRM timeline and broker handoff
+
+Open the CRM and click the masked lead ID. The timeline shows the first enquiry, stage changes, captured fields, and booked, moved, or cancelled times in order. It records changes in the same SQLite transaction as the lead update. Existing leads retain their saved enquiry and show a migration snapshot rather than invented historical events. **Copy summary** copies only the current stage, booking, property, area, budget and what is still missing. It does not send it anywhere.
 
 ## AI and buttons
 
@@ -58,7 +62,7 @@ If you already booked, send “I need to cancel” or “Can I reschedule?” to
 
 ## Verify you started the current version
 
-Stop the old bot with Ctrl+C in its terminal. From your GitHub clone, run `git pull --ff-only`, then start it with `.venv/bin/python -m sitevisit` on Linux/macOS. The terminal and CRM should show **booking-controls-v2**. If not, check that you aren't running an older ZIP or a second bot process. Test a property reply before checking the Groq indicator: booking and cancellation intentionally do not call AI.
+Stop the old bot with Ctrl+C in its terminal. From your GitHub clone, run `git pull --ff-only`, then start it with `.venv/bin/python -m sitevisit` on Linux/macOS. The terminal and CRM should show **crm-timeline-v3**. If not, check that you aren't running an older ZIP or a second bot process. Test a property reply before checking the Groq indicator: booking and cancellation intentionally do not call AI.
 
 ## Architecture
 

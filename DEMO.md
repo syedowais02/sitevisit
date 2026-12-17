@@ -4,7 +4,7 @@
 2. Send **Hi**, show the real reply and the **New** row, and take the first CRM screenshot.
 3. Send **I’m looking for a quiet 2BHK near Whitefield under ₹80 lakh.**, show the reply and tappable slot options and the same row becoming **Engaged**.
 4. Tap the first slot button, show the confirmation and the **Booked** row with the chosen time, and take the final screenshot.
-5. Show the property, area, and budget fields. Tap **Reschedule** and choose another slot, then show the same row with the updated time. If you have time, show **Cancel visit → Yes, cancel visit** and the row returning to Engaged. These are demo bookings in SQLite, not calendar invites.
+5. Show the property, area, and budget fields. Tap **Reschedule** and choose another slot, then show the same row with the updated time. If you have time, show **Cancel visit → Yes, cancel visit** and the row returning to Engaged. Open the lead ID to show the timeline and **Copy summary**. Optional: tap **Add to calendar** in Telegram to show the downloadable file. The demo never sends an external invitation automatically.
 
 ## Send all four deliverables
 

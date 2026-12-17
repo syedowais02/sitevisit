@@ -14,7 +14,8 @@ CONFIRM = re.compile(r"^(?:confirm cancellation|yes[,\s]+cancel" + TARGET + r")"
 
 
 def menu(token):
-    return [["Reschedule", f"move:{token}"], ["Cancel visit", f"cancel:{token}"]]
+    return [["Reschedule", f"move:{token}"], ["Cancel visit", f"cancel:{token}"],
+            ["Add to calendar", f"calendar:{token}"]]
 
 def replacement_menu(slots, token):
     return [[label(s), f"replace:{token}:{s}"] for s in slots] + [["Keep current visit", f"keep:{token}"]]
@@ -40,6 +41,8 @@ def resolve(lead, text, command, now, taken):
         verb = "move" if MOVE.search(text) else "cancel" if CANCEL.fullmatch(text) else "confirm" if CONFIRM.fullmatch(text) else None
     if not verb:
         return current, f"Your demo visit is already booked for {label(active_slot)}.", current_buttons
+    if verb == "calendar":
+        return current, "Download this calendar file to save the 30-minute demo visit.", []
     current["last_reply"] = text or {"move":"Tapped Reschedule","cancel":"Tapped Cancel visit",
         "confirm":"Confirmed cancellation","keep":"Kept current visit","replace":"Chose replacement slot"}[verb]
     if verb == "move":

@@ -7,7 +7,8 @@ import re
 
 import httpx
 
-from .domain import label
+from .domain import IST, label
+from .calendar_export import calendar_bytes
 from .groq_ai import DEFAULT_MODEL, GroqWording
 
 log = logging.getLogger("sitevisit.telegram")
@@ -40,9 +41,11 @@ class Telegram:
         self.base_url = f"https://api.telegram.org/bot{settings.token}"
         self.client = client
 
-    def call(self, method, **fields):
+    def call(self, method, *, files=None, **fields):
         try:
-            response = self.client.post(f"{self.base_url}/{method}", json=fields)
+            url = f"{self.base_url}/{method}"
+            response = (self.client.post(url, data=fields, files=files) if files
+                        else self.client.post(url, json=fields))
         except httpx.RequestError:
             raise TelegramError(503) from None
         try:
@@ -70,6 +73,10 @@ class Telegram:
             }] for title, data in choices]}
         return self.call("sendMessage", **fields)
 
+    def send_calendar(self, chat_id, body, content):
+        return self.call("sendDocument", chat_id=str(chat_id), caption=body,
+                         files={"document": ("site-visit.ics", content, "text/calendar")})
+
     def acknowledge(self, callback_id):
         return self.call("answerCallbackQuery", callback_query_id=callback_id)
 
@@ -84,7 +91,7 @@ def callback_choice(update):
     if not isinstance(data, str) or len(data.encode()) > 64:
         return None
     verb, _, args = data.partition(":")
-    if verb in {"move", "cancel", "confirm", "keep"} and re.fullmatch(r"[a-f0-9]{10}", args):
+    if verb in {"move", "cancel", "confirm", "keep", "calendar"} and re.fullmatch(r"[a-f0-9]{10}", args):
         return cid, (verb, args, None)
     if verb == "book":
         token, slot = None, args
@@ -147,7 +154,14 @@ def deliver_one(store, telegram, wording=None):
         source = "Groq" if body != job["reply"] else "Groq fallback" if wording else "Rules"
         store.prepared(job["seq"], body, source)
     try:
-        telegram.send(int(job["chat_id"]), body, json.loads(job["slots"]), json.loads(job["buttons"]))
+        cal = json.loads(job["calendar"]) if job["calendar"] else None
+        if cal and store.calendar_current(job["chat_id"], cal) and datetime.fromisoformat(cal["slot"]) > datetime.now(IST):
+            telegram.send_calendar(int(job["chat_id"]), body,
+                                   calendar_bytes(cal["slot"], cal["uid"], cal["sequence"]))
+        else:
+            if cal:
+                body = "That visit changed or has passed. Open the current booking to save a new calendar file."
+            telegram.send(int(job["chat_id"]), body, json.loads(job["slots"]), json.loads(job["buttons"]))
     except TelegramError as exc:
         store.failure(job, str(exc), retryable=exc.code in (408, 429) or exc.code >= 500,
                       retry_after=exc.retry_after)

@@ -64,7 +64,7 @@ class ButtonsAndAI(unittest.TestCase):
         deliver_one(self.store, telegram, ai)
         self.assertFalse(deliver_one(self.store, telegram, ai))
         self.assertIn("Confirmed!", sends[-1]["text"])
-        self.assertEqual([b[0]["text"] for b in sends[-1]["reply_markup"]["inline_keyboard"]], ["Reschedule", "Cancel visit"])
+        self.assertEqual([b[0]["text"] for b in sends[-1]["reply_markup"]["inline_keyboard"]], ["Reschedule", "Cancel visit", "Add to calendar"])
         self.assertEqual(len(llm_called), 1)
         self.assertEqual([row["reply_source"] for row in self.store.dashboard()[1]],
                          ["Rules", "Groq", "Rules"])
