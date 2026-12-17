@@ -22,10 +22,11 @@ def crm_app(db_path):
             stage = lead["stage"]
             badge = f'<td><span class="badge {escape(stage.lower())}">{escape(stage)}</span></td>'
             return "<tr>" + cells(masked) + badge + cells(
+                lead["property_type"] or "—", lead["location"] or "—", lead["budget"] or "—",
                 lead["first_message"], lead["last_reply"] or "—",
                 booking_label(lead["booking_slot"]), label(lead["created_at"]),
             ) + "</tr>"
-        rows = "".join(map(row, leads)) or '<tr><td colspan="6">No leads yet. Send a Telegram message to begin.</td></tr>'
+        rows = "".join(map(row, leads)) or '<tr><td colspan="9">No leads yet. Send a Telegram message to begin.</td></tr>'
         history = "".join("<tr>"+cells(j["seq"], j["status"], j["attempts"], j["error"] or "—")+"</tr>" for j in jobs)
         history = history or '<tr><td colspan="4">No outgoing replies yet.</td></tr>'
         return f"""<!doctype html>
@@ -42,7 +43,7 @@ th{{color:#475569}} .badge{{padding:4px 9px;border-radius:999px;font-weight:700}
 .booked{{background:#dcfce7;color:#166534}} small{{color:#475569}}
 </style></head><body><main><h1>SiteVisit CRM</h1>
 <p>Local Telegram demo · {len(leads)} lead(s) · refreshes every 2 seconds</p>
-<section><h2>Property enquiries</h2><table><thead><tr><th>Chat ID</th><th>Stage</th><th>First message</th><th>Last reply</th>
+<section><h2>Property enquiries</h2><table><thead><tr><th>Chat ID</th><th>Stage</th><th>Property</th><th>Area</th><th>Budget</th><th>First message</th><th>Last reply</th>
 <th>Booking</th><th>Created (IST)</th></tr></thead><tbody>{rows}</tbody></table></section>
 <section><h2>Reply queue</h2><table><thead><tr><th>#</th><th>Status</th><th>Failed attempts</th><th>Last error</th></tr></thead>
 <tbody>{history}</tbody></table><small>Sent means Telegram accepted the reply; use the phone to verify delivery.</small></section>

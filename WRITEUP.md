@@ -2,7 +2,7 @@
 
 **Tools and why.** Telegram's Bot API and Python long polling avoid both a public webhook and a hosted server. SQLite stores the CRM and reply queue. FastAPI serves the read-only CRM on the laptop. Rules control lead stages and booking. Groq can phrase the property reply using the free tier, with normal text as a fallback. Telegram inline buttons carry specific slot choices; no external calendar is required.
 
-**Stage rules.** The first enquiry creates one New lead keyed by Telegram chat ID. A substantive reply moves it to Engaged, stores the latest reply, and offers available demo slots. Tapping or typing an offered slot moves it to Booked and saves the time before sending the confirmation. An unrecognised or ambiguous slot choice does not create a booking. Duplicate Telegram update IDs are ignored.
+**Stage rules.** The first enquiry creates one New lead keyed by Telegram chat ID. A substantive reply moves it to Engaged, stores the latest reply, and offers available demo slots. Tapping or typing an offered slot moves it to Booked and saves the time before sending the confirmation. A local parser captures explicitly stated property, area and budget in separate fields. Rescheduling keeps the existing slot until the replacement is saved; confirmed cancellation releases it. Ambiguous choices do not create bookings. Duplicate Telegram update IDs are ignored.
 
 **500 simultaneous users.** The single poller and reply loop become bottlenecks; SQLite also serializes writes and Telegram has rate limits. For production, move shared state to Postgres, use a durable queue and multiple workers while preserving chat order, and add rate-limit and delivery monitoring.
 

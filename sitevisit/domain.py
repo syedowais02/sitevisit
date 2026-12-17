@@ -8,7 +8,7 @@ ACK_ONLY = {"hi", "hello", "hey", "ok", "okay", "yes", "no", "thanks", "thank yo
 BOOKING_WORDS = re.compile(r"\b(book(?:ing)?|schedule|reserve|appointment|site visit)\b")
 CHOOSE_SLOT = re.compile(r"^(?:(?:yes\s+)?(?:book|choose|confirm|select)\s+)?(?:slot\s*)?([1-9])(?:\s+please)?[.!]?$")
 ACK_PREFIX = "Thanks, I’ve noted your requirements. "
-WELCOME = "Hi! What kind of property are you looking for, and what is your budget?"
+WELCOME = "Hi! What kind of property are you looking for, in which area, and what is your budget?"
 
 def available_slots(now, taken):
     for offset in range(1, 8):

@@ -2,9 +2,9 @@
 
 1. Open Telegram Web/Desktop and the local CRM side by side. Tap Start before recording; don't show BotFather, your tokens, or private chats. Use an empty recording database.
 2. Send **Hi**, show the real reply and the **New** row, and take the first CRM screenshot.
-3. Send **Do you have a quiet 2BHK under ₹80 lakh?**, show the reply and tappable slot options and the same row becoming **Engaged**.
+3. Send **I’m looking for a quiet 2BHK near Whitefield under ₹80 lakh.**, show the reply and tappable slot options and the same row becoming **Engaged**.
 4. Tap the first slot button, show the confirmation and the **Booked** row with the chosen time, and take the final screenshot.
-5. Send **Thanks** to show it is still one row. Explain the difference between a real Telegram chat and a demo booking kept in SQLite.
+5. Show the property, area, and budget fields. Tap **Reschedule** and choose another slot, then show the same row with the updated time. If you have time, show **Cancel visit → Yes, cancel visit** and the row returning to Engaged. These are demo bookings in SQLite, not calendar invites.
 
 ## Send all four deliverables
 

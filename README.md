@@ -8,7 +8,7 @@ Open the official [@BotFather](https://t.me/BotFather) in Telegram. Send **/newb
 
 ## 2. Run on your laptop
 
-Unzip this project and open a terminal in the extracted folder. Use Python 3.11 or newer.
+Clone this repository or unzip the source and open a terminal in the project folder. Use Python 3.11 or newer.
 
 **Linux/macOS**
 
@@ -36,11 +36,18 @@ Leave the terminal open. It prints the bot's chat link and the CRM URL, **http:/
 | Send in Telegram | Watch the same CRM row |
 |---|---|
 | Hi | **New**: stores the first message and asks what you want and your budget. |
-| 2BHK under ₹80 lakh | **Engaged**: saves the reply and offers available demo slots in IST. |
+| 2BHK near Whitefield under ₹80L | **Engaged**: fills property, area, and budget; offers demo slots in IST. |
 | Tap the first slot (or type Book slot 1) | **Booked**: saves the chosen time and replies with confirmation. |
-| Thanks | Still **Booked**. No new row or duplicate booking. |
+| Tap Reschedule, then choose another time | The old booking stays until the new time is saved. |
+| Tap Cancel visit, then Yes, cancel visit | The lead returns to **Engaged** and frees the old slot. |
 
 Run once to rehearse. To record on a clean database, stop with Ctrl+C, then append `--db data/recording.sqlite3` to the run command and use a new filename if that file already exists. No deletion needed. If port 8001 is taken, append `--port 8002`. If Telegram reports a conflict, stop any other process using that token; if the token once had a webhook, create a fresh bot. If you cannot create the Python venv on Ubuntu/Debian, install the distribution's Python venv package first (for example, `python3-venv`).
+
+## Lead details and booking management
+
+The CRM maps explicit property type, area and budget into separate fields (e.g. “2BHK near Whitefield under ₹80L”). On a substantive reply it asks for one missing detail, while still letting you book. This is a small local parser, not live property inventory; Groq still enhances the phrasing. Existing SQLite files are upgraded in place when you start the app.
+
+Rescheduling checks that the replacement is still available before releasing the old time. Cancellation asks for confirmation. Management buttons only act on the booking they were issued for, so old messages cannot change a newer booking. These are demo visits, not calendar invitations.
 
 ## AI and buttons
 

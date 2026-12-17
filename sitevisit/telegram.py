@@ -61,12 +61,13 @@ class Telegram:
     def poll(self, offset, seconds=4):
         return self.call("getUpdates", offset=offset, timeout=seconds, allowed_updates=["message", "callback_query"])
 
-    def send(self, chat_id, body, slots):
+    def send(self, chat_id, body, slots, buttons=()):
         fields = {"chat_id": chat_id, "text": body}
-        if slots:
+        choices = [(label(slot), f"book:{slot}") for slot in slots] + list(buttons)
+        if choices:
             fields["reply_markup"] = {"inline_keyboard": [[{
-                "text": label(slot), "callback_data": f"book:{slot}",
-            }] for slot in slots]}
+                "text": title, "callback_data": data,
+            }] for title, data in choices]}
         return self.call("sendMessage", **fields)
 
     def acknowledge(self, callback_id):
@@ -80,16 +81,26 @@ def callback_choice(update):
     if chat.get("type") != "private" or type(cid) is not int or callback.get("from", {}).get("id") != cid:
         return None
     data = callback.get("data")
-    if not isinstance(data, str) or not data.startswith("book:") or len(data) > 40:
+    if not isinstance(data, str) or len(data.encode()) > 64:
         return None
-    slot = data.removeprefix("book:")
+    verb, _, args = data.partition(":")
+    if verb in {"move", "cancel", "confirm", "keep"} and re.fullmatch(r"[a-f0-9]{10}", args):
+        return cid, (verb, args, None)
+    if verb == "book":
+        token, slot = None, args
+    elif verb == "replace":
+        token, _, slot = args.partition(":")
+        if not re.fullmatch(r"[a-f0-9]{10}", token):
+            return None
+    else:
+        return None
     try:
         date = datetime.fromisoformat(slot)
     except ValueError:
         return None
     if date.tzinfo is None or date.isoformat() != slot:
         return None
-    return cid, slot
+    return cid, slot if verb == "book" else (verb, token, slot)
 
 def parse_updates(updates, bot_id):
     """Ignore group messages and Telegram's initial Start action."""
@@ -135,7 +146,7 @@ def deliver_one(store, telegram, wording=None):
         # Keep exactly the same text if Telegram needs a retry.
         store.prepared(job["seq"], body)
     try:
-        telegram.send(int(job["chat_id"]), body, json.loads(job["slots"]))
+        telegram.send(int(job["chat_id"]), body, json.loads(job["slots"]), json.loads(job["buttons"]))
     except TelegramError as exc:
         store.failure(job, str(exc), retryable=exc.code in (408, 429) or exc.code >= 500,
                       retry_after=exc.retry_after)

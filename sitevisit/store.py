@@ -4,9 +4,12 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 import sqlite3
+import secrets
 import time
 
 from .domain import ACK_PREFIX, respond, IST
+from .management import menu, resolve
+from .qualification import capture, missing, QUESTIONS
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS leads (
@@ -17,6 +20,11 @@ CREATE TABLE IF NOT EXISTS leads (
     booking_slot TEXT UNIQUE,
     created_at TEXT NOT NULL,
     offered_slots TEXT NOT NULL,
+    property_type TEXT,
+    location TEXT,
+    budget TEXT,
+    booking_token TEXT,
+    manage_mode TEXT,
     CHECK((stage = 'Booked') = (booking_slot IS NOT NULL))
 );
 CREATE TABLE IF NOT EXISTS jobs (
@@ -25,6 +33,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     chat_id TEXT NOT NULL REFERENCES leads(chat_id),
     reply TEXT NOT NULL,
     slots TEXT NOT NULL DEFAULT '[]',
+    buttons TEXT NOT NULL DEFAULT '[]',
     ai_text TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
     attempts INTEGER NOT NULL DEFAULT 0,
@@ -42,11 +51,16 @@ class Store:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
             conn.execute("BEGIN IMMEDIATE")
-            cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
-            if "slots" not in cols:
-                conn.execute("ALTER TABLE jobs ADD COLUMN slots TEXT NOT NULL DEFAULT '[]'")
-            if "ai_text" not in cols:
-                conn.execute("ALTER TABLE jobs ADD COLUMN ai_text TEXT")
+            for table, required in {
+                "leads": {"property_type": "TEXT", "location": "TEXT", "budget": "TEXT",
+                          "booking_token": "TEXT", "manage_mode": "TEXT"},
+                "jobs": {"slots": "TEXT NOT NULL DEFAULT '[]'", "ai_text": "TEXT",
+                         "buttons": "TEXT NOT NULL DEFAULT '[]'"},
+            }.items():
+                cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+                for name, kind in required.items():
+                    if name not in cols:
+                        conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
     @contextmanager
     def db(self):
@@ -66,7 +80,9 @@ class Store:
             conn.execute("BEGIN IMMEDIATE")
             for event in messages:
                 event_id, chat_id, message = event[:3]
-                selected_slot = event[3] if len(event) == 4 else None
+                choice = event[3] if len(event) == 4 else None
+                selected_slot = choice if isinstance(choice, str) else None
+                management = choice if isinstance(choice, tuple) else None
                 if conn.execute("SELECT 1 FROM jobs WHERE event_id=?", (event_id,)).fetchone():
                     continue
                 row = conn.execute("SELECT * FROM leads WHERE chat_id=?", (chat_id,)).fetchone()
@@ -76,24 +92,49 @@ class Store:
                 taken = {r[0] for r in conn.execute(
                     "SELECT booking_slot FROM leads WHERE booking_slot IS NOT NULL AND chat_id<>?", (chat_id,)
                 )}
-                update, reply = respond(lead, message, now, taken, selected_slot)
-                if update is None:
-                    continue
+                managed = resolve(lead, message, management, now, taken)
+                buttons = []
+                if managed is not None:
+                    update, reply, buttons = managed
+                    if update is None:
+                        continue
+                else:
+                    update, reply = respond(lead, message, now, taken, selected_slot)
+                    if update is None:
+                        continue
+                    update.setdefault("booking_token", None)
+                    update.setdefault("manage_mode", None)
+                    prev = lead or {}
+                    property_message = bool(message and (lead is None or reply.startswith(ACK_PREFIX)))
+                    update.update(capture(message if property_message else None, prev,
+                                          allow_short_area=bool(lead and lead["stage"] == "Engaged")))
+                    if reply.startswith(ACK_PREFIX):
+                        unfilled = missing(update)
+                        if unfilled:
+                            reply += " " + QUESTIONS[unfilled] + " You can also book now."
+                    if update["stage"] == "Booked":
+                        update["booking_token"] = secrets.token_hex(5)
+                        buttons = menu(update["booking_token"])
                 show_slots = "Tap a slot below" in reply
-                # AI only rephrases the acknowledgement on substantive property texts.
                 ai_text = message if reply.startswith(ACK_PREFIX) else None
                 update["chat_id"] = chat_id
                 conn.execute(
-                    """INSERT INTO leads VALUES
-                    (:chat_id,:first_message,:stage,:last_reply,:booking_slot,:created_at,:offered_slots)
+                    """INSERT INTO leads
+                    (chat_id,first_message,stage,last_reply,booking_slot,created_at,offered_slots,
+                     property_type,location,budget,booking_token,manage_mode)
+                    VALUES (:chat_id,:first_message,:stage,:last_reply,:booking_slot,:created_at,:offered_slots,
+                            :property_type,:location,:budget,:booking_token,:manage_mode)
                     ON CONFLICT(chat_id) DO UPDATE SET stage=excluded.stage,
                     last_reply=excluded.last_reply, booking_slot=excluded.booking_slot,
-                    offered_slots=excluded.offered_slots""",
+                    offered_slots=excluded.offered_slots, property_type=excluded.property_type,
+                    location=excluded.location, budget=excluded.budget,
+                    booking_token=excluded.booking_token, manage_mode=excluded.manage_mode""",
                     {**update, "offered_slots": json.dumps(update["offered_slots"])},
                 )
                 conn.execute(
-                    "INSERT INTO jobs(event_id,chat_id,reply,slots,ai_text) VALUES(?,?,?,?,?)",
-                    (event_id, chat_id, reply, json.dumps(update["offered_slots"] if show_slots else []), ai_text),
+                    "INSERT INTO jobs(event_id,chat_id,reply,slots,ai_text,buttons) VALUES(?,?,?,?,?,?)",
+                    (event_id, chat_id, reply, json.dumps(update["offered_slots"] if show_slots else []),
+                     ai_text, json.dumps(buttons)),
                 )
                 inserted += 1
         return inserted

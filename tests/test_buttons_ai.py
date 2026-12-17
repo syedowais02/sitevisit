@@ -64,7 +64,7 @@ class ButtonsAndAI(unittest.TestCase):
         deliver_one(self.store, telegram, ai)
         self.assertFalse(deliver_one(self.store, telegram, ai))
         self.assertIn("Confirmed!", sends[-1]["text"])
-        self.assertNotIn("reply_markup", sends[-1])
+        self.assertEqual([b[0]["text"] for b in sends[-1]["reply_markup"]["inline_keyboard"]], ["Reschedule", "Cancel visit"])
         self.assertEqual(len(llm_called), 1)
 
     def test_old_or_wrong_actor_button_cannot_book(self):
