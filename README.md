@@ -1,0 +1,72 @@
+# SiteVisit | Telegram booking demo
+
+**₹0 demo.** One Telegram bot token, one local app, and optional Groq wording using your existing free-tier key. No Meta account, card, tunnel, or webhook. Telegram is an accepted alternate channel for the assessment; it does not earn the 2 WhatsApp points.
+
+## 1. Get your Telegram bot token
+
+Open the official [@BotFather](https://t.me/BotFather) in Telegram. Send **/newbot**, choose a display name and an available username ending in **bot**, then copy the token. Use a fresh bot for this demo. Never share the token or include it in your video, code repo, or email. [Telegram's official setup guide](https://core.telegram.org/bots/tutorial#obtain-your-bot-token)
+
+## 2. Run on your laptop
+
+Unzip this project and open a terminal in the extracted folder. Use Python 3.11 or newer.
+
+**Linux/macOS**
+
+    python3 -m venv .venv
+    .venv/bin/python -m pip install -r requirements.txt
+    cp .env.example .env
+
+Open .env in a text editor and paste your token after TELEGRAM_BOT_TOKEN=. To turn on AI, add your existing free-tier key after GROQ_API_KEY=. Keep GROQ_MODEL at its default (openai/gpt-oss-20b) unless that model isn't enabled for your account. Don't upgrade or enable billing for this demo. Save, then run:
+
+    .venv/bin/python -m sitevisit
+
+**Windows (PowerShell)**
+
+    py -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    Copy-Item .env.example .env
+    notepad .env
+
+Paste your token after TELEGRAM_BOT_TOKEN= and optionally your free-tier key after GROQ_API_KEY=. Save, then run:
+
+    .\.venv\Scripts\python.exe -m sitevisit
+
+Leave the terminal open. It prints the bot's chat link and the CRM URL, **http://127.0.0.1:8001**. Open the bot, tap **Start** once, then type **Hi**. Start itself is ignored so the first real enquiry creates the lead.
+
+| Send in Telegram | Watch the same CRM row |
+|---|---|
+| Hi | **New**: stores the first message and asks what you want and your budget. |
+| 2BHK under ₹80 lakh | **Engaged**: saves the reply and offers available demo slots in IST. |
+| Tap the first slot (or type Book slot 1) | **Booked**: saves the chosen time and replies with confirmation. |
+| Thanks | Still **Booked**. No new row or duplicate booking. |
+
+Run once to rehearse. To record on a clean database, stop with Ctrl+C, then append `--db data/recording.sqlite3` to the run command and use a new filename if that file already exists. No deletion needed. If port 8001 is taken, append `--port 8002`. If Telegram reports a conflict, stop any other process using that token; if the token once had a webhook, create a fresh bot. If you cannot create the Python venv on Ubuntu/Debian, install the distribution's Python venv package first (for example, `python3-venv`).
+
+## AI and buttons
+
+- On a property message like “Do you have a quiet 2BHK under ₹80 lakh?”, Groq can acknowledge what's important or explain that the demo doesn't know live listing details. The app appends its own slot choices. Try a property question, not just “Hi”, to see the AI step.
+- Only the current demo message (up to 600 characters) goes to Groq, not the phone/chat ID or CRM data. Use fictional demo information, not actual customer details. Leave the key blank to keep replies rule-based.
+- If Groq is slow, its model/key is unavailable, or you hit a limit, the app uses a normal reply after a brief timeout. Check your [Groq account limits](https://console.groq.com/settings/limits) or [model list](https://console.groq.com/docs/models) if necessary.
+- Each button represents a specific date/time. The booking code rechecks that the slot was offered and is still available. An old button can't accidentally choose a newly offered slot. Groq never receives booking buttons, controls a stage, or sends the final confirmation.
+
+## Architecture
+
+    Telegram chat
+         ↕  Telegram Bot API: getUpdates / sendMessage
+    Python polling + reply worker ← Groq (optional wording only)
+         ↕
+    SQLite: leads + scheduled replies
+         ↓
+    Local FastAPI CRM page (read-only, localhost:8001)
+
+Your laptop **starts the connection** by long-polling Telegram for updates. No third party connects in to the laptop. Every new chat has one lead row, keyed by chat ID; Telegram's update ID makes repeat deliveries safe. In one transaction, the app saves the new stage and queues the reply before asking Telegram for the next set of updates. It then sends the queued replies through Telegram. The CRM refreshes independently every two seconds. Bookings are demo records, not real calendar invites.
+
+- `sitevisit/domain.py`: lead stages, offered slots, and confirmations.
+- `sitevisit/store.py`: SQLite and deduplication.
+- `sitevisit/telegram.py`: Telegram API, polling, and inline buttons.
+- `sitevisit/groq_ai.py`: optional wording and short fallback.
+- `sitevisit/app.py`: read-only dashboard.
+- `tests/test_telegram.py`: simulated Telegram API plus real SQLite tests.
+
+Run the tests with your venv Python and `-m unittest discover -s tests -v`. They simulate both Telegram and Groq without sending data to either service. For the submission video, run it live from your Telegram account following [DEMO.md](DEMO.md). Update the personal details and honest results in [WRITEUP.md](WRITEUP.md).
+
