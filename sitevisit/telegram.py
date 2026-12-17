@@ -144,7 +144,8 @@ def deliver_one(store, telegram, wording=None):
         if wording:
             body = wording.polish(job["ai_text"], body)
         # Keep exactly the same text if Telegram needs a retry.
-        store.prepared(job["seq"], body)
+        source = "Groq" if body != job["reply"] else "Groq fallback" if wording else "Rules"
+        store.prepared(job["seq"], body, source)
     try:
         telegram.send(int(job["chat_id"]), body, json.loads(job["slots"]), json.loads(job["buttons"]))
     except TelegramError as exc:

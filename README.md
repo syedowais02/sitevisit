@@ -47,14 +47,18 @@ Run once to rehearse. To record on a clean database, stop with Ctrl+C, then appe
 
 The CRM maps explicit property type, area and budget into separate fields (e.g. “2BHK near Whitefield under ₹80L”). On a substantive reply it asks for one missing detail, while still letting you book. This is a small local parser, not live property inventory; Groq still enhances the phrasing. Existing SQLite files are upgraded in place when you start the app.
 
-Rescheduling checks that the replacement is still available before releasing the old time. Cancellation asks for confirmation. Management buttons only act on the booking they were issued for, so old messages cannot change a newer booking. These are demo visits, not calendar invitations.
+If you already booked, send “I need to cancel” or “Can I reschedule?” to get a fresh set of controls. Older Telegram messages won’t acquire buttons retroactively. Rescheduling checks that the replacement is still available before releasing the old time. Cancellation asks for confirmation. Management buttons only act on the booking they were issued for, so old messages cannot change a newer booking. These are demo visits, not calendar invitations.
 
 ## AI and buttons
 
 - On a property message like “Do you have a quiet 2BHK under ₹80 lakh?”, Groq can acknowledge what's important or explain that the demo doesn't know live listing details. The app appends its own slot choices. Try a property question, not just “Hi”, to see the AI step.
 - Only the current demo message (up to 600 characters) goes to Groq, not the phone/chat ID or CRM data. Use fictional demo information, not actual customer details. Leave the key blank to keep replies rule-based.
-- If Groq is slow, its model/key is unavailable, or you hit a limit, the app uses a normal reply after a brief timeout. Check your [Groq account limits](https://console.groq.com/settings/limits) or [model list](https://console.groq.com/docs/models) if necessary.
+- If Groq is slow, its model/key is unavailable, or you hit a limit, the app uses a normal reply after a brief timeout. The CRM reply queue shows **Groq**, **Groq fallback**, or **Rules** for each new reply. A welcome message or booking confirmation normally uses Rules. Check your [Groq account limits](https://console.groq.com/settings/limits) or [model list](https://console.groq.com/docs/models) if necessary.
 - Each button represents a specific date/time. The booking code rechecks that the slot was offered and is still available. An old button can't accidentally choose a newly offered slot. Groq never receives booking buttons, controls a stage, or sends the final confirmation.
+
+## Verify you started the current version
+
+Stop the old bot with Ctrl+C in its terminal. From your GitHub clone, run `git pull --ff-only`, then start it with `.venv/bin/python -m sitevisit` on Linux/macOS. The terminal and CRM should show **booking-controls-v2**. If not, check that you aren't running an older ZIP or a second bot process. Test a property reply before checking the Groq indicator: booking and cancellation intentionally do not call AI.
 
 ## Architecture
 

@@ -103,6 +103,23 @@ class LeadManagement(unittest.TestCase):
         offer = self.send("book a visit")
         self.assertIn(first, json.loads(offer["slots"]))
 
+    def test_natural_cancellation_and_negation(self):
+        slot, _ = self.book()
+        self.send("I don't want to cancel")
+        self.assertIsNone(self.lead()["manage_mode"])
+        self.send("I need to cancel")
+        self.assertEqual(self.lead()["manage_mode"], "cancel")
+        self.assertEqual(self.lead()["booking_slot"], slot)
+        self.send("yes, cancel my booking")
+        self.assertIsNone(self.lead()["booking_slot"])
+        self.assertEqual(self.lead()["stage"], "Engaged")
+
+    def test_natural_reschedule_does_not_drop_existing_visit(self):
+        first, _ = self.book()
+        reply = self.send("Can I reschedule my visit?")
+        self.assertEqual(self.lead()["booking_slot"], first)
+        self.assertIn("Keep current visit", self.buttons(reply))
+
     def test_contended_replacement_does_not_drop_the_old_booking(self):
         first, actions = self.book()
         moving = self.buttons(self.send(tap=actions["Reschedule"]))

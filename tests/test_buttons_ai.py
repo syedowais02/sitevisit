@@ -66,6 +66,8 @@ class ButtonsAndAI(unittest.TestCase):
         self.assertIn("Confirmed!", sends[-1]["text"])
         self.assertEqual([b[0]["text"] for b in sends[-1]["reply_markup"]["inline_keyboard"]], ["Reschedule", "Cancel visit"])
         self.assertEqual(len(llm_called), 1)
+        self.assertEqual([row["reply_source"] for row in self.store.dashboard()[1]],
+                         ["Rules", "Groq", "Rules"])
 
     def test_old_or_wrong_actor_button_cannot_book(self):
         self.prime()
@@ -91,6 +93,7 @@ class ButtonsAndAI(unittest.TestCase):
         self.assertIn("noted your requirements", sends[-1]["text"])
         self.assertTrue(sends[-1]["reply_markup"]["inline_keyboard"])
         self.assertEqual(self.store.dashboard()[0][0]["stage"], "Engaged")
+        self.assertEqual(self.store.dashboard()[1][0]["reply_source"], "Groq fallback")
 
     def test_llm_claim_of_booking_is_discarded(self):
         fallback = "Thanks, I’ve noted your requirements. Available slots:"

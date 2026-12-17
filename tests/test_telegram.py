@@ -38,7 +38,10 @@ class TelegramDemo(unittest.TestCase):
             replies.append(data["text"])
             return httpx.Response(200, json={"ok": True, "result": {"message_id": len(replies)}})
         crm = TestClient(crm_app(self.db))
-        self.assertIn("No leads yet", crm.get("/").text)
+        html = crm.get("/").text
+        self.assertIn("No leads yet", html)
+        self.assertIn("booking-controls-v2", html)
+        self.assertIn("Reply source", html)
         offset = 0
         with httpx.Client(transport=httpx.MockTransport(handle)) as client:
             api = Telegram(self.settings, client)

@@ -4,6 +4,7 @@ from html import escape
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
+from . import BUILD
 from .domain import label
 from .store import Store
 
@@ -27,8 +28,8 @@ def crm_app(db_path):
                 booking_label(lead["booking_slot"]), label(lead["created_at"]),
             ) + "</tr>"
         rows = "".join(map(row, leads)) or '<tr><td colspan="9">No leads yet. Send a Telegram message to begin.</td></tr>'
-        history = "".join("<tr>"+cells(j["seq"], j["status"], j["attempts"], j["error"] or "—")+"</tr>" for j in jobs)
-        history = history or '<tr><td colspan="4">No outgoing replies yet.</td></tr>'
+        history = "".join("<tr>"+cells(j["seq"], j["status"], j["reply_source"], j["attempts"], j["error"] or "—")+"</tr>" for j in jobs)
+        history = history or '<tr><td colspan="5">No outgoing replies yet.</td></tr>'
         return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="refresh" content="2"><title>SiteVisit CRM</title>
@@ -45,9 +46,9 @@ th{{color:#475569}} .badge{{padding:4px 9px;border-radius:999px;font-weight:700}
 <p>Local Telegram demo · {len(leads)} lead(s) · refreshes every 2 seconds</p>
 <section><h2>Property enquiries</h2><table><thead><tr><th>Chat ID</th><th>Stage</th><th>Property</th><th>Area</th><th>Budget</th><th>First message</th><th>Last reply</th>
 <th>Booking</th><th>Created (IST)</th></tr></thead><tbody>{rows}</tbody></table></section>
-<section><h2>Reply queue</h2><table><thead><tr><th>#</th><th>Status</th><th>Failed attempts</th><th>Last error</th></tr></thead>
+<section><h2>Reply queue</h2><table><thead><tr><th>#</th><th>Status</th><th>Reply source</th><th>Failed attempts</th><th>Last error</th></tr></thead>
 <tbody>{history}</tbody></table><small>Sent means Telegram accepted the reply; use the phone to verify delivery.</small></section>
-<small>Demo bookings only. No calendar invite is sent.</small></main></body></html>"""
+<small>Build: {BUILD} · Demo bookings only. No calendar invite is sent.</small></main></body></html>"""
 
     return app
 

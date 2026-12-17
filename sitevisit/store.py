@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     slots TEXT NOT NULL DEFAULT '[]',
     buttons TEXT NOT NULL DEFAULT '[]',
     ai_text TEXT,
+    reply_source TEXT NOT NULL DEFAULT 'Rules',
     status TEXT NOT NULL DEFAULT 'pending',
     attempts INTEGER NOT NULL DEFAULT 0,
     due REAL NOT NULL DEFAULT 0,
@@ -55,7 +56,8 @@ class Store:
                 "leads": {"property_type": "TEXT", "location": "TEXT", "budget": "TEXT",
                           "booking_token": "TEXT", "manage_mode": "TEXT"},
                 "jobs": {"slots": "TEXT NOT NULL DEFAULT '[]'", "ai_text": "TEXT",
-                         "buttons": "TEXT NOT NULL DEFAULT '[]'"},
+                         "buttons": "TEXT NOT NULL DEFAULT '[]'",
+                         "reply_source": "TEXT NOT NULL DEFAULT 'Not tracked'"},
             }.items():
                 cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
                 for name, kind in required.items():
@@ -132,9 +134,9 @@ class Store:
                     {**update, "offered_slots": json.dumps(update["offered_slots"])},
                 )
                 conn.execute(
-                    "INSERT INTO jobs(event_id,chat_id,reply,slots,ai_text,buttons) VALUES(?,?,?,?,?,?)",
+                    "INSERT INTO jobs(event_id,chat_id,reply,slots,ai_text,buttons,reply_source) VALUES(?,?,?,?,?,?,?)",
                     (event_id, chat_id, reply, json.dumps(update["offered_slots"] if show_slots else []),
-                     ai_text, json.dumps(buttons)),
+                     ai_text, json.dumps(buttons), "Rules"),
                 )
                 inserted += 1
         return inserted
@@ -149,9 +151,9 @@ class Store:
             ).fetchone()
             return dict(row) if row else None
 
-    def prepared(self, seq, text):
+    def prepared(self, seq, text, source):
         with self.db() as conn:
-            conn.execute("UPDATE jobs SET reply=?,ai_text=NULL WHERE seq=?", (text, seq))
+            conn.execute("UPDATE jobs SET reply=?,ai_text=NULL,reply_source=? WHERE seq=?", (text, source, seq))
 
     def sent(self, seq):
         with self.db() as conn:
@@ -170,7 +172,7 @@ class Store:
         with self.db() as conn:
             leads = [dict(row) for row in conn.execute("SELECT * FROM leads ORDER BY created_at DESC")]
             jobs = [dict(row) for row in conn.execute(
-                "SELECT seq,status,attempts,error FROM jobs ORDER BY seq DESC LIMIT 15"
+                "SELECT seq,status,attempts,error,reply_source FROM jobs ORDER BY seq DESC LIMIT 15"
             )]
             return leads, jobs
 

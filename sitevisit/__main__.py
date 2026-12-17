@@ -7,6 +7,7 @@ from threading import Event, Thread
 from dotenv import load_dotenv
 import uvicorn
 
+from . import BUILD
 from .app import crm_app
 from .groq_ai import DEFAULT_MODEL
 from .store import Store
@@ -25,6 +26,7 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
     db = args.db or str(Path("data") / f"telegram-{settings.bot_id}.sqlite3")
+    print(f"SiteVisit build: {BUILD}", flush=True)
     print("Groq wording enabled (with rule fallback)." if settings.groq_key else "Rule-based wording; slot buttons are on.", flush=True)
     store = Store(db)
     stop = Event()

@@ -5,9 +5,13 @@ from datetime import datetime
 
 from .domain import available_slots, label
 
-MOVE = re.compile(r"^(?:/reschedule|reschedule(?: my (?:demo )?visit)?|change (?:my )?(?:booking|slot))\b", re.I)
-CANCEL = re.compile(r"^(?:/cancel|cancel(?: (?:my |the )?(?:demo )?(?:visit|booking|appointment))?)\s*[.!]?$", re.I)
-CONFIRM = re.compile(r"^confirm cancellation[.!]?$", re.I)
+REQUEST = r"(?:(?:i (?:need|want|would like) to|i(?:'d|’d) like to|(?:can|could|would) (?:i|we|you)|please)(?:\s+please)?\s+)?"
+TARGET = r"(?:\s+(?:(?:my|the|this|our)\s+)?(?:(?:demo|site)\s+)?(?:visit|booking|appointment|slot)|\s+it)?"
+END = r"(?:\s+please)?\s*[.!?]*$"
+MOVE = re.compile(r"^" + REQUEST + r"(?:/?reschedule" + TARGET + r"|change\s+(?:my|the|this)\s+(?:booking|slot|appointment))" + END, re.I)
+CANCEL = re.compile(r"^" + REQUEST + r"/?cancel" + TARGET + END, re.I)
+CONFIRM = re.compile(r"^(?:confirm cancellation|yes[,\s]+cancel" + TARGET + r")" + END, re.I)
+
 
 def menu(token):
     return [["Reschedule", f"move:{token}"], ["Cancel visit", f"cancel:{token}"]]
@@ -17,7 +21,7 @@ def replacement_menu(slots, token):
 
 def resolve(lead, text, command, now, taken):
     """Return (lead, reply, buttons) for management, or None for the normal flow."""
-    text = (text or "").strip()
+    text = " ".join((text or "").split())
     verb, token, value = command or (None, None, None)
     if verb and (not lead or lead["stage"] != "Booked"):
         if lead:
