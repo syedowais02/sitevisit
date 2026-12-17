@@ -43,9 +43,12 @@ class GroqWording:
                                         headers={"Authorization": f"Bearer {self.key}"})
             response.raise_for_status()
             result = response.json()["choices"][0]["message"]["content"]
-        except (httpx.HTTPError, ValueError, AttributeError, KeyError, IndexError, TypeError):
+        except (httpx.HTTPError, ValueError, AttributeError, KeyError, IndexError, TypeError) as exc:
             self.retry_at = time.monotonic() + 20
-            log.warning("Groq unavailable; using the standard reply.")
+            reason = type(exc).__name__
+            if isinstance(exc, httpx.HTTPStatusError):
+                reason = f"HTTP {exc.response.status_code}"
+            log.warning("Groq unavailable (%s). Using the standard reply.", reason)
             return fallback
         if not isinstance(result, str):
             return fallback

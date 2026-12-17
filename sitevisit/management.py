@@ -3,7 +3,8 @@ import re
 import secrets
 from datetime import datetime
 
-from .domain import available_slots, label
+from .domain import label
+from .catalog import HOMES, times
 
 REQUEST = r"(?:(?:i (?:need|want|would like) to|i(?:'d|’d) like to|(?:can|could|would) (?:i|we|you)|please)(?:\s+please)?\s+)?"
 TARGET = r"(?:\s+(?:(?:my|the|this|our)\s+)?(?:(?:demo|site)\s+)?(?:visit|booking|appointment|slot)|\s+it)?"
@@ -46,7 +47,7 @@ def resolve(lead, text, command, now, taken):
     current["last_reply"] = text or {"move":"Tapped Reschedule","cancel":"Tapped Cancel visit",
         "confirm":"Confirmed cancellation","keep":"Kept current visit","replace":"Chose replacement slot"}[verb]
     if verb == "move":
-        slots = available_slots(now, taken | {active_slot})
+        slots = times(now, taken | {active_slot}, HOMES.get(lead.get("home_id")))
         current.update(manage_mode="move", offered_slots=slots)
         prompt = "Tap a replacement time." if slots else "There aren’t any replacement times left."
         return current, f"Your current visit is still booked for {label(active_slot)}. {prompt}", replacement_menu(slots, active_token)

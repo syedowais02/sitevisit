@@ -41,8 +41,8 @@ class LeadTimeline(unittest.TestCase):
     def book(self):
         self.record("Hi <script>alert(1)</script>")
         slot_job, _ = self.record("2BHK near Whitefield under ₹80L")
-        slot = json.loads(slot_job["slots"])[0]
-        confirmed, _ = self.record(tap=f"book:{slot}")
+        times, _ = self.record(tap=dict(json.loads(slot_job["buttons"]))["Book Visit"])
+        confirmed, _ = self.record(tap=json.loads(times["buttons"])[0][1])
         return dict(json.loads(confirmed["buttons"]))
 
     def test_clickable_timeline_records_changes_in_order_and_handoff(self):
@@ -116,6 +116,7 @@ class LeadTimeline(unittest.TestCase):
         self.assertIn(b'filename="site-visit.ics"', sent[0])
         self.assertIn(b"BEGIN:VCALENDAR", sent[0])
         self.assertIn(b"SEQUENCE:1", sent[0])
+        self.assertIn(b"Greenview Heights", sent[0])
 
 if __name__ == "__main__":
     unittest.main()

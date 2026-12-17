@@ -43,8 +43,10 @@ class LeadManagement(unittest.TestCase):
     def book(self, cid=42, slot=0):
         self.send("Hi", cid=cid)
         offer = self.send("I want a 2BHK near Whitefield under ₹80L", cid=cid)
-        selected = json.loads(offer["slots"])[slot]
-        booked = self.send(cid=cid, tap="book:" + selected)
+        times = self.send(cid=cid, tap=self.buttons(offer)["Book Visit"])
+        choice = [v for v in self.buttons(times).values() if v.startswith("tour:")][slot]
+        selected = choice.split(":", 2)[2]
+        booked = self.send(cid=cid, tap=choice)
         self.assertEqual(self.lead(cid)["stage"], "Booked")
         return selected, self.buttons(booked)
 
@@ -84,8 +86,10 @@ class LeadManagement(unittest.TestCase):
         self.assertEqual(self.lead()["booking_slot"], new)
         self.assertNotEqual(self.lead()["manage_mode"], "cancel")
         self.send("Hi", cid=7)
-        offer = self.send("Looking for a villa", cid=7)
-        self.assertIn(first, json.loads(offer["slots"]))
+        card = self.send("2BHK near Whitefield under 80L", cid=7)
+        offer = self.send(cid=7, tap=self.buttons(card)["Book Visit"])
+        self.assertIn(first, json.loads(self.lead(7)["offered_slots"]))
+        self.assertIn(first, offer["buttons"])
 
     def test_cancel_confirmation_releases_slot_and_keeps_lead(self):
         first, actions = self.book()
@@ -101,7 +105,7 @@ class LeadManagement(unittest.TestCase):
         self.assertIsNone(self.lead()["booking_slot"])
         self.assertEqual(len(self.store.dashboard()[0]), 1)
         offer = self.send("book a visit")
-        self.assertIn(first, json.loads(offer["slots"]))
+        self.assertIn(first, offer["buttons"])
 
     def test_natural_cancellation_and_negation(self):
         slot, _ = self.book()
@@ -129,6 +133,55 @@ class LeadManagement(unittest.TestCase):
         result = self.send(tap=replacement)
         self.assertIn("still booked", result["reply"])
         self.assertEqual(self.lead()["booking_slot"], first)
+
+    def test_catalog_and_persistent_confirmation(self):
+        job = self.send("I am looking for a 2BHK in Whitefield under 80 lakhs.")
+        for detail in ("Greenview Heights", "₹72 lakh", "1,250", "swimming pool"):
+            self.assertIn(detail, job["reply"])
+        self.assertEqual(json.loads(job["slots"]), [])
+        buttons = self.buttons(job)
+        details = self.send(tap=buttons["View Details"])
+        self.assertIn("Rahul Sharma", details["reply"])
+        more = self.send(tap=self.buttons(details)["Show More"])
+        self.assertIn("Birch Meadows", more["reply"])
+        self.assertIn("expired", self.send(tap=buttons["Book Visit"])["reply"])
+        times = self.send(tap=self.buttons(more)["Book Visit"])
+        self.assertTrue(all(len(v.encode()) <= 64 for v in self.buttons(times).values()))
+        self.assertIn("11:30 AM", times["reply"])
+        self.store = Store(self.path)
+        job = self.send("Book slot 1")
+        visit_id = self.lead()["visit_id"]
+        self.assertTrue(visit_id.startswith("SV-"))
+        for detail in ("Birch Meadows", "Rahul Sharma", "Tower B lobby", visit_id):
+            self.assertIn(detail, job["reply"])
+        move = self.send(tap=self.buttons(job)["Reschedule"])
+        new = self.send(tap=next(iter(self.buttons(move).values())))
+        self.assertIn(visit_id, new["reply"])
+        page = TestClient(crm_app(self.path)).get("/leads/" + self.lead()["timeline_id"])
+        self.assertIn(visit_id, page.text)
+        self.assertIn("Tower B lobby", page.text)
+
+    def test_agent_capacity_and_stale_slots(self):
+        requests = {42: "2BHK in Whitefield under 80L", 7: "3BHK in Whitefield under 2 crore",
+                    8: "2BHK in Hebbal under ₹80,00,000"}
+        choices = {}
+        for cid, query in requests.items():
+            card = self.send(query, cid=cid)
+            job = self.send(cid=cid, tap=self.buttons(card)["Book Visit"])
+            choices[cid] = next(iter(self.buttons(job).values()))
+        for cid in requests:
+            self.send(cid=cid, tap=choices[cid])
+        self.assertEqual(self.lead(42)["stage"], "Booked")
+        self.assertEqual(self.lead(8)["booking_slot"], self.lead(42)["booking_slot"])
+        self.assertEqual(self.lead(7)["stage"], "Engaged")
+        self.assertNotIn(self.lead(42)["booking_slot"], self.lead(7)["offered_slots"])
+
+    def test_no_matches_and_revised_budget(self):
+        job = self.send("2BHK in Whitefield under 60L")
+        self.assertIn("No demo properties", job["reply"])
+        self.assertFalse(self.buttons(job))
+        self.assertIn("Greenview Heights", self.send("under 75L")["reply"])
+        self.assertNotIn("Show More", self.buttons(self.send("view details")))
 
     def test_old_sqlite_schema_migrates_without_reset(self):
         legacy = self.path.with_name("legacy.sqlite3")

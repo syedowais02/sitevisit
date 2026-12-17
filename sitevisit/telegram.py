@@ -3,6 +3,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import json
 import logging
+from pathlib import Path
+
+from .catalog import PHOTOS
 import re
 
 import httpx
@@ -73,6 +76,31 @@ class Telegram:
             }] for title, data in choices]}
         return self.call("sendMessage", **fields)
 
+    def gallery(self, chat_id, body, buttons, photo):
+        index, message_id = photo
+        filename = PHOTOS[index][0]
+        items = [{"text": name, "callback_data": data} for name, data in buttons]
+        keyboard = {"inline_keyboard": [items[:2], items[2:4]] + [[b] for b in items[4:]]}
+        try:
+            data = Path(__file__).with_name("photos").joinpath(filename).read_bytes()
+        except OSError:
+            return self.send(chat_id, "Photo unavailable. " + body, [], buttons[2:])
+        fields = {"chat_id": str(chat_id), "reply_markup": json.dumps(keyboard)}
+        if message_id:
+            media = {"type": "photo", "media": "attach://image", "caption": body}
+            try:
+                return self.call("editMessageMedia", message_id=str(message_id), media=json.dumps(media),
+                                 files={"image": (filename, data, "image/png")}, **fields)
+            except TelegramError as exc:
+                if exc.code != 400:
+                    raise
+        try:
+            return self.call("sendPhoto", caption=body, files={"photo": (filename, data, "image/png")}, **fields)
+        except TelegramError as exc:
+            if exc.code != 400:
+                raise
+            return self.send(chat_id, "Photo unavailable. " + body, [], buttons[2:])
+
     def send_calendar(self, chat_id, body, content):
         return self.call("sendDocument", chat_id=str(chat_id), caption=body,
                          files={"document": ("site-visit.ics", content, "text/calendar")})
@@ -91,11 +119,17 @@ def callback_choice(update):
     if not isinstance(data, str) or len(data.encode()) > 64:
         return None
     verb, _, args = data.partition(":")
-    if verb in {"move", "cancel", "confirm", "keep", "calendar"} and re.fullmatch(r"[a-f0-9]{10}", args):
+    if verb in {"details", "more", "visit", "move", "cancel", "confirm", "keep", "calendar"} and re.fullmatch(r"[a-f0-9]{10}", args):
         return cid, (verb, args, None)
+    if verb == "photo":
+        token, _, index = args.partition(":")
+        if not re.fullmatch(r"[a-f0-9]{10}", token) or index not in {str(i) for i in range(len(PHOTOS))}:
+            return None
+        mid = message.get("message_id") if message.get("photo") else None
+        return cid, (verb, token, (int(index), mid if type(mid) is int and mid > 0 else None))
     if verb == "book":
         token, slot = None, args
-    elif verb == "replace":
+    elif verb in {"replace", "tour"}:
         token, _, slot = args.partition(":")
         if not re.fullmatch(r"[a-f0-9]{10}", token):
             return None
@@ -155,9 +189,11 @@ def deliver_one(store, telegram, wording=None):
         store.prepared(job["seq"], body, source)
     try:
         cal = json.loads(job["calendar"]) if job["calendar"] else None
-        if cal and store.calendar_current(job["chat_id"], cal) and datetime.fromisoformat(cal["slot"]) > datetime.now(IST):
+        if job["gallery"]:
+            telegram.gallery(int(job["chat_id"]), body, json.loads(job["buttons"]), json.loads(job["gallery"]))
+        elif cal and store.calendar_current(job["chat_id"], cal) and datetime.fromisoformat(cal["slot"]) > datetime.now(IST):
             telegram.send_calendar(int(job["chat_id"]), body,
-                                   calendar_bytes(cal["slot"], cal["uid"], cal["sequence"]))
+                                   calendar_bytes(cal["slot"], cal["uid"], cal["sequence"], home_id=cal.get("home_id")))
         else:
             if cal:
                 body = "That visit changed or has passed. Open the current booking to save a new calendar file."
@@ -212,4 +248,3 @@ def run(store, settings, stop, announce=print):
                         announce(f"{exc}. Retrying; check your internet connection.")
                     reported.add(exc.code)
                 stop.wait(max(2, min(exc.retry_after, 90)))
-

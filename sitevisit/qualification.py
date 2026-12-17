@@ -23,7 +23,7 @@ def capture(message, existing, *, allow_short_area=False):
     if not message:
         return fields
     text = " ".join(message[:600].strip().split())
-    kind = TYPE.search(text)
+    kind = next((m for m in TYPE.finditer(text) if m[1]), None) or TYPE.search(text)
     if kind:
         fields["property_type"] = f"{kind[1]}BHK" if kind[1] else kind[2].title()
     budget = BUDGET.search(text)

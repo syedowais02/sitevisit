@@ -40,7 +40,7 @@ class TelegramDemo(unittest.TestCase):
         crm = TestClient(crm_app(self.db))
         html = crm.get("/").text
         self.assertIn("No leads yet", html)
-        self.assertIn("crm-timeline-v3", html)
+        self.assertIn("demo-insights-v5", html)
         self.assertIn("Reply source", html)
         offset = 0
         with httpx.Client(transport=httpx.MockTransport(handle)) as client:
@@ -101,4 +101,3 @@ class TelegramDemo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
